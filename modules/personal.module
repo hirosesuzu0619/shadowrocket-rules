@@ -358,6 +358,13 @@ DOMAIN-SUFFIX,argent-api.com,SG
 DOMAIN-SUFFIX,dune.com,SG
 DOMAIN-SUFFIX,coca.xyz,SG
 
+# —— 盈透证券（IBKR）——
+# geosite 的 cn 名单收录了 interactivebrokers.hk、interactivebrokers.com.cn 与 ibkr.com.cn，Clash 甲骨文版会在 GEOSITE,cn 命中直连；
+# 主站 interactivebrokers.com 与 ibkr.com 不在名单里，走节点。同一个账号的请求会一部分用本机 IP、一部分从节点出去，券商按来源 IP 做登录风控
+# 用关键字把盈透的全部域名钉在日本，与主站原来的出口一致；名字里带这两个词的其他网站也会走日本，目前没有发现常用的此类域名
+DOMAIN-KEYWORD,interactivebrokers,JP
+DOMAIN-KEYWORD,ibkr,JP
+
 # —— Oracle ——
 # geosite 的 cn 名单收录了 +.oracle.com（甲骨文有国内加速节点），Clash 东京版此前在 GEOSITE,cn 命中直连；这里显式走日本
 # 甲骨文云的控制台与接口在 oraclecloud.com，自治数据库与 APEX 应用在 oraclecloudapps.com，官网还引用 oracleinfinity.io、oracleimg.com，按后缀逐个列容易漏，改用关键字统一命中
@@ -375,6 +382,14 @@ DOMAIN-SUFFIX,ccb.com.cn,DIRECT
 # 两个后缀一并显式直连
 DOMAIN-SUFFIX,zetta-yotta.com,DIRECT
 DOMAIN-SUFFIX,medical-force.cn,DIRECT
+
+# —— Apple 推送 ——
+# APNs 推送在国内直连就能用。courier.push.apple.com 等推送域名不在 geosite 的 cn 名单里，此前落到兜底经甲骨文日本出去；
+# 那份配置单节点、不回落，节点被封或断开时所有 App 的通知都会停。推送长连接只在设备与 Apple 之间，不经过各 App 的服务方
+# 推送也可能不带域名、直接连 Apple 独占的 17.0.0.0/8 地址段，域名规则匹配不到，所以再按 IP 段直连；带 no-resolve，只命中直接连 IP 的请求，
+# 按域名走代理的 Siri、Apple TV+ 与 iCloud 隐私中继不受影响
+DOMAIN-SUFFIX,push.apple.com,DIRECT
+IP-CIDR,17.0.0.0/8,DIRECT,no-resolve
 
 [URL Rewrite]
 # google.cn 与 g.cn 只剩一个跳转页，这里由 Shadowrocket 在本地直接回 302，改到 www.google.com

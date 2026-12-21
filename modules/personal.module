@@ -391,6 +391,20 @@ DOMAIN-SUFFIX,medical-force.cn,DIRECT
 DOMAIN-SUFFIX,push.apple.com,DIRECT
 IP-CIDR,17.0.0.0/8,DIRECT,no-resolve
 
+# —— 系统更新下载 ——
+# Apple 与 Windows 的系统更新安装包，动辄几个 GB，此前不在国内名单里，落到兜底经甲骨文日本下载，既慢又挤占节点带宽；国内 CDN 直连更快
+# 只列纯下载域名：下载不登录账号，安装包有签名；检查更新与核对设备资格的 mesu、gdmf 流量很小，留在节点上
+# 不能写成整个 apple.com、icloud.com 或 microsoft.com：甲骨文版的直连规则集排在美国、日本规则集与 AI 规则之前，会把 Siri、iCloud 隐私中继、Apple TV+ 与 Copilot 一起拉回直连
+# updates 与 updates-http 是 iOS、macOS 的 OTA 更新，swcdn、swdist 是 macOS 软件更新与目录，oscdn 是 macOS 安装器，appldnld 是旧版更新包
+DOMAIN-SUFFIX,updates.cdn-apple.com,DIRECT
+DOMAIN-SUFFIX,updates-http.cdn-apple.com,DIRECT
+DOMAIN-SUFFIX,swcdn.apple.com,DIRECT
+DOMAIN-SUFFIX,swdist.apple.com,DIRECT
+DOMAIN-SUFFIX,oscdn.apple.com,DIRECT
+DOMAIN-SUFFIX,appldnld.apple.com,DIRECT
+# Windows 更新安装包；同属更新下载的 dl.delivery.mp.microsoft.com 已在国内名单里
+DOMAIN-SUFFIX,download.windowsupdate.com,DIRECT
+
 [URL Rewrite]
 # google.cn 与 g.cn 只剩一个跳转页，这里由 Shadowrocket 在本地直接回 302，改到 www.google.com
 # 原规则里的点没有转义，这里补上反斜杠，避免 . 匹配任意字符

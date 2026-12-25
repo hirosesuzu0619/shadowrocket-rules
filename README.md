@@ -40,7 +40,7 @@ DNS 用腾讯与阿里的 DoH，失败时退回系统 DNS；IPv6 关闭，免得
 
 走 `🇺🇸 美国` 的是全部 AI 与美国账户类服务：模块里的 Meta AI、Claude（含人机验证、statsig 与上报）、Grok、希尔顿、Kraken、Kalshi、Equifax、Credit Karma、美国金融与运营商、TopCashback、返利联盟跳转、Trip.com、OKX 与第三方验证 SDK，加上 Nextin 模板的 OpenAI（ChatGPT）、Anthropic、Gemini、AI 平台合集四条 geosite。其余原先指向代理的规则都走 `🚀 节点选择`，也就是从日本出去，包括甲骨文、盈透、Siri、Apple TV+、X、MEXC、Bybit 和待定地区。Bybit 限制日本用户。
 
-规则顺序是：流量页面两条；私有地址直连（已去掉 `172.16.0.0/12`、NAT64 前缀与可全球路由的特殊地址段）；个人规则的四个规则集（拒绝后紧跟固化直连的 `push.apple.com` 与固化代理的 `ess.apple.com`、`imessage.apple.com`，再依次直连、美国、日本；`tokyo-direct` 使用新版缓存路径 `tokyo-direct-v2.list` 避免命中旧缓存）；模板的广告与追踪器拦截；模板的 OpenAI、Anthropic、Gemini、AI 合集；国内 IP 段（`no-resolve`）直连；模板的被墙名单；`GEOSITE,cn` 直连；最后 `MATCH,🚀 节点选择` 与防 UDP 回落的 `MATCH,REJECT`，每条代理规则后也紧跟同条件 UDP `REJECT` 防止节点不支持 UDP 时提前落入直连。不再在兜底前追加不带 `no-resolve` 的国内 IP 规则，避免未命中的境外域名触发本地国内 DNS 解析。
+规则顺序是：流量页面两条（均附带 UDP 拒绝保护）；私有地址直连（已去掉 `172.16.0.0/12`、NAT64 前缀与含全球可达地址的特殊保留段）；个人规则的四个规则集（拒绝后紧跟固化直连的 `push.apple.com` 与固化代理的 `ess.apple.com`、`imessage.apple.com`，再依次直连、美国、日本；`tokyo-direct` 使用新版缓存路径 `tokyo-direct-v2.list` 避免命中旧缓存，`tokyo-us` 与 `tokyo-proxy` 内置 `payload` 作为首次拉取失败时的备用规则）；模板的广告与追踪器拦截；模板的 OpenAI、Anthropic、Gemini、AI 合集；模板的被墙名单（排在国内 IP 之前）；国内 IP 段（`no-resolve`）直连；`GEOSITE,cn` 直连；最后 `MATCH,🚀 节点选择` 与防 UDP 回落的 `MATCH,REJECT`，每条代理规则后也紧跟同条件 UDP `REJECT` 防止节点不支持 UDP 时提前落入直连。DNS 策略把 `geosite:private` 放在首位走 `system`，避免局域网域名落入代理关键词。不再在兜底前追加不带 `no-resolve` 的国内 IP 规则，避免未命中的境外域名触发本地国内 DNS 解析。
 
 走代理的 QUIC（UDP 443）一律拒绝，直连的照常放行：每条指向代理分组的规则前插一条条件相同、只多 UDP 443 的拒绝规则，`MATCH` 前插一条只看 UDP 443 的。节点协议跑在 TCP 上，QUIC 经节点只能装进 TCP 隧道，既丢了自身优势，又与外层 TCP 的重传叠加，MEXC 就曾因此卡顿；直连的 QUIC 不受这个问题影响，所以不拦。
 

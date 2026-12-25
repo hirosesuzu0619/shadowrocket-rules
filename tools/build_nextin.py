@@ -107,6 +107,7 @@ ORACLE_DNS = {
     "fake-ip-filter": ["*.lan", "*.local", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org", "+.push.apple.com"],
     "nameserver": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
     "nameserver-policy": {
+        "geosite:private": ["system"],
         "+.ess.apple.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.imessage.apple.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.interactivebrokers.hk": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
@@ -123,7 +124,6 @@ ORACLE_DNS = {
         "geosite:category-ai-!cn": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "geosite:gfw": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.push.apple.com": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
-        "geosite:private": ["system"],
         "geosite:cn": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
     },
     "direct-nameserver": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
@@ -131,9 +131,10 @@ ORACLE_DNS = {
     "default-nameserver": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
 }
 # 去掉易误伤或可全球路由的特殊地址直连：172.16.0.0/12（iOS 曾抢先命中）、NAT64 前缀（64:ff9b），
-# 以及可全球路由的 AS112/AMT/6to4/IETF 协议保留大段（192.31.196.0/24、192.52.193.0/24、192.88.99.0/24、2001::/23、2620:4f:8000::/48）
+# 以及含全球可达地址的特殊保留段（192.0.0.0/24、192.31.196.0/24、192.52.193.0/24、192.88.99.0/24、2001::/23、2620:4f:8000::/48）
 ORACLE_DROPS = {
     "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
+    "IP-CIDR,192.0.0.0/24,DIRECT,no-resolve",
     "IP-CIDR,192.31.196.0/24,DIRECT,no-resolve",
     "IP-CIDR,192.52.193.0/24,DIRECT,no-resolve",
     "IP-CIDR,192.88.99.0/24,DIRECT,no-resolve",
@@ -164,11 +165,16 @@ function main(config) {{
   for (var name in RULE_PROVIDERS) providers[name] = RULE_PROVIDERS[name];
   config["mode"] = "rule";
   config["dns"] = DNS;
-  // 按节点名分出日本与美国，排除 type: direct 节点；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
-  var names = (config["proxies"] || [])
-    .filter(function (p) {{ return String((p && p.type) || "").toLowerCase() !== "direct"; }})
-    .map(function (p) {{ return p.name; }})
-    .filter(function (n) {{ return n && !INFO_NODES.test(n); }});
+  // 清理原始 proxies：剔除空元素、type: direct 节点及内置保留名节点，避免保留在配置里或触发解析异常
+  var proxies = (config["proxies"] || []).filter(function (p) {{
+    if (!p || typeof p !== "object" || !p.name) return false;
+    if (String(p.type || "").toLowerCase() === "direct") return false;
+    var upper = String(p.name).toUpperCase();
+    return upper !== "DIRECT" && upper !== "REJECT" && upper !== "REJECT-DROP" && upper !== "PASS";
+  }});
+  config["proxies"] = proxies;
+  // 按节点名分出日本与美国；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
+  var names = proxies.map(function (p) {{ return p.name; }}).filter(function (n) {{ return !INFO_NODES.test(n); }});
   var jp = names.filter(function (n) {{ return JP_NAME.test(n); }});
   var us = names.filter(function (n) {{ return US_NAME.test(n) && jp.indexOf(n) < 0; }});
   var rest = names.filter(function (n) {{ return jp.indexOf(n) < 0 && us.indexOf(n) < 0; }});
@@ -183,7 +189,10 @@ function main(config) {{
   }});
   var stats = [];
   for (var host in STATS_NODES) {{
-    if (names.indexOf(STATS_NODES[host]) >= 0) stats.push("DOMAIN," + host + "," + STATS_NODES[host]);
+    if (names.indexOf(STATS_NODES[host]) >= 0) {{
+      stats.push("DOMAIN," + host + "," + STATS_NODES[host]);
+      stats.push("AND,((NETWORK,UDP),(DOMAIN," + host + ")),REJECT");
+    }}
   }}
   config["proxy-groups"] = groups;
   config["rule-providers"] = providers;
@@ -310,10 +319,17 @@ def tokyo(body):
     if missing:
         raise SystemExit(f"找不到要走美国的分段或模板规则：{missing}")
 
+    # 把 GEOSITE,gfw 提到 RULE-SET,tokyo-cn-ip 之前，防止已带国内真实目标 IP 的 GFW 域名提前直连
+    cn_idx = next((idx for idx, item in enumerate(out) if item.startswith('  - "RULE-SET,tokyo-cn-ip,')), None)
+    gfw_idx = next((idx for idx, item in enumerate(out) if item.startswith('  - "GEOSITE,gfw,')), None)
+    if cn_idx is not None and gfw_idx is not None and gfw_idx > cn_idx:
+        gfw_line = out.pop(gfw_idx)
+        out.insert(cn_idx, gfw_line)
+
     lists = {f"{v}.list": personal[k] for k, v in TOKYO_SETS.items()}
     lists["cn-ip.list"] = cn_ip
-    providers = "rule-providers:\n" + "".join(
-        TOKYO_PROVIDER.format(
+    def fmt_provider(f):
+        block = TOKYO_PROVIDER.format(
             name=f"tokyo-{f[:-5]}",
             behavior="ipcidr" if f == "cn-ip.list" else "classical",
             url=f"{RAW}rules/tokyo/{f}",
@@ -322,8 +338,10 @@ def tokyo(body):
             interval=86400 if f == "cn-ip.list" else 3600,
             proxy=TOKYO_PROXY,
         )
-        for f in lists
-    )
+        if f in ("us.list", "proxy.list") and lists[f]:
+            block += "    payload:\n" + "".join(f"      - {q(r)}\n" for r in lists[f])
+        return block
+    providers = "rule-providers:\n" + "".join(fmt_provider(f) for f in lists)
     return body[:start] + TOKYO_GROUPS + "\n" + providers + reject_proxied_quic(out), lists
 
 

@@ -117,7 +117,7 @@ ORACLE_DNS = {
     "enable": True,
     "enhanced-mode": "fake-ip",
     "fake-ip-range": "198.18.0.1/16",
-    "fake-ip-filter": ["*.lan", "*.local", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org", "+.stun.*.*"],
+    "fake-ip-filter": ["*.lan", "*.local", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org", "+.stun.*.*", "+.push.apple.com", "+.ess.apple.com", "+.imessage.apple.com"],
     "default-nameserver": ["223.5.5.5", "119.29.29.29"],
     "nameserver": ["https://dns.alidns.com/dns-query", "https://doh.pub/dns-query"],
 }

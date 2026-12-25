@@ -13,6 +13,8 @@ DOMAIN-SUFFIX,ccb.com.cn
 DOMAIN-SUFFIX,zetta-yotta.com
 DOMAIN-SUFFIX,medical-force.cn
 DOMAIN-SUFFIX,push.apple.com
+DOMAIN-SUFFIX,ess.apple.com
+DOMAIN-SUFFIX,imessage.apple.com
 IP-CIDR,17.0.0.0/8,no-resolve
 DOMAIN-SUFFIX,updates.cdn-apple.com
 DOMAIN-SUFFIX,updates-http.cdn-apple.com

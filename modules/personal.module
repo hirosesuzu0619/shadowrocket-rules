@@ -383,15 +383,12 @@ DOMAIN-SUFFIX,ccb.com.cn,DIRECT
 DOMAIN-SUFFIX,zetta-yotta.com,DIRECT
 DOMAIN-SUFFIX,medical-force.cn,DIRECT
 
-# —— Apple 推送与 iMessage ——
-# APNs 推送与 iMessage/FaceTime 身份校验在国内直连就能用。courier.push.apple.com、ess.apple.com、imessage.apple.com 不在 geosite 的 cn 名单里，此前落到兜底经甲骨文日本出去；
-# 那份配置单节点、不回落，节点被封或断开时所有 App 的通知都会停；且 iMessage 身份验证走机房 IP 出口容易触发 Apple 反垃圾外发风控。推送长连接只在设备与 Apple 之间，不经过各 App 的服务方
-# 推送也可能不带域名、直接连 Apple 独占的 17.0.0.0/8 地址段，域名规则匹配不到，所以再按 IP 段直连；带 no-resolve，只命中直接连 IP 的请求，
-# 按域名走代理的 Siri、Apple TV+ 与 iCloud 隐私中继不受影响
+# —— Apple 推送 ——
+# APNs 推送在国内直连就能用。courier.push.apple.com 等推送域名不在 geosite 的 cn 名单里，此前落到兜底经甲骨文日本出去；
+# 那份配置单节点、不回落，节点被封或断开时所有 App 的通知都会停。推送长连接只在设备与 Apple 之间，不经过各 App 的服务方
+# 不再按整个 17.0.0.0/8 IP 段直连：tokyo-direct 排在代理规则之前，mihomo 下带 no-resolve 的 IP-CIDR 仍会命中已带有真实 17 段 IP 的连接，可能把 Siri、Apple TV+ 与 iCloud 隐私中继抢先带去直连
+# ess.apple.com 与 imessage.apple.com 留在代理出口，避免 Apple 侧同一设备出现跨国双出口
 DOMAIN-SUFFIX,push.apple.com,DIRECT
-DOMAIN-SUFFIX,ess.apple.com,DIRECT
-DOMAIN-SUFFIX,imessage.apple.com,DIRECT
-IP-CIDR,17.0.0.0/8,DIRECT,no-resolve
 
 # —— 系统更新下载 ——
 # Apple 与 Windows 的系统更新安装包，动辄几个 GB，此前不在国内名单里，落到兜底经甲骨文日本下载，既慢又挤占节点带宽；国内 CDN 直连更快

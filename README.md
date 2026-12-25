@@ -34,13 +34,13 @@ DNS 用腾讯与阿里的 DoH，失败时退回系统 DNS；IPv6 关闭，免得
 
 ## Clash Mi：configs/oracle.js
 
-甲骨文节点的配置是 Clash Mi 里一份本地 mihomo 文件，有「甲骨文日本」「甲骨文美国」两个 VLESS Reality 节点，凭据只在本机。`oracle.js` 是套在它上面的 JS 覆写：节点原样保留，整体换掉分组、规则集、规则与 DNS，统一启用 `respect-rules`、境外 DoH 默认解析、国内与 `push.apple.com` 定向 DoH、重叠代理域名境外 DoH 保护及 `dns.ipv6: false`。
+甲骨文节点的配置是 Clash Mi 里一份本地 mihomo 文件，有「甲骨文日本」「甲骨文美国」两个 VLESS Reality 节点，凭据只在本机。`oracle.js` 是套在它上面的 JS 覆写：节点原样保留（过滤掉 `type: direct`），强制 `mode: rule`，整体换掉分组、规则集、规则与 DNS，统一启用 `respect-rules`、`direct-nameserver-follow-policy`、境外 DoH 默认解析、代理规则集与 AI/GFW 境外 DoH 保护、国内与 `push.apple.com` 定向 DoH 及 `dns.ipv6: false`。
 
 覆写建三个分组，节点按名字现填：名字带「日本」「东京」「東京」的算日本，带「美国」「美國」的算美国。`🚀 节点选择` 是手动选择组，默认用 `🛡️ 故障转移`，也可以手动选定某个节点，不再包含 `DIRECT`；`🛡️ 故障转移` 按日本、美国的顺序，日本不通才换美国，没有任何可用节点时一律 `REJECT` 绝不退回直连；`🇺🇸 美国` 只放美国节点，美国不通时这些连接直接失败，不换日本也不直连；配置里没有美国节点时美国组只放 `REJECT`，相关服务一律断开。两个节点各有一个流量页面，`stats.jp.node`、`stats.us.node` 两条规则排在最前，钉到对应节点；配置里没有同名节点时不加，节点改名后要同步改脚本里的 `ORACLE_STATS`。
 
 走 `🇺🇸 美国` 的是全部 AI 与美国账户类服务：模块里的 Meta AI、Claude（含人机验证、statsig 与上报）、Grok、希尔顿、Kraken、Kalshi、Equifax、Credit Karma、美国金融与运营商、TopCashback、返利联盟跳转、Trip.com、OKX 与第三方验证 SDK，加上 Nextin 模板的 OpenAI（ChatGPT）、Anthropic、Gemini、AI 平台合集四条 geosite。其余原先指向代理的规则都走 `🚀 节点选择`，也就是从日本出去，包括甲骨文、盈透、Siri、Apple TV+、X、MEXC、Bybit 和待定地区。Bybit 限制日本用户。
 
-规则顺序是：流量页面两条；私有地址直连（已去掉 `172.16.0.0/12` 与 NAT64 前缀 `64:ff9b::/96`、`64:ff9b:1::/48`）；个人规则的四个规则集（拒绝后紧跟固化直连的 `push.apple.com`，再依次直连、美国、日本）；模板的广告与追踪器拦截；模板的 OpenAI、Anthropic、Gemini、AI 合集；国内 IP 段（`no-resolve`）直连；模板的被墙名单；`GEOSITE,cn` 直连；最后 `MATCH,🚀 节点选择` 与防 UDP 回落的 `MATCH,REJECT`。不再在兜底前追加不带 `no-resolve` 的国内 IP 规则，避免未命中的境外域名触发本地国内 DNS 解析。
+规则顺序是：流量页面两条；私有地址直连（已去掉 `172.16.0.0/12`、NAT64 前缀与可全球路由的特殊地址段）；个人规则的四个规则集（拒绝后紧跟固化直连的 `push.apple.com` 与固化代理的 `ess.apple.com`、`imessage.apple.com`，再依次直连、美国、日本；`tokyo-direct` 使用新版缓存路径 `tokyo-direct-v2.list` 避免命中旧缓存）；模板的广告与追踪器拦截；模板的 OpenAI、Anthropic、Gemini、AI 合集；国内 IP 段（`no-resolve`）直连；模板的被墙名单；`GEOSITE,cn` 直连；最后 `MATCH,🚀 节点选择` 与防 UDP 回落的 `MATCH,REJECT`，每条代理规则后也紧跟同条件 UDP `REJECT` 防止节点不支持 UDP 时提前落入直连。不再在兜底前追加不带 `no-resolve` 的国内 IP 规则，避免未命中的境外域名触发本地国内 DNS 解析。
 
 走代理的 QUIC（UDP 443）一律拒绝，直连的照常放行：每条指向代理分组的规则前插一条条件相同、只多 UDP 443 的拒绝规则，`MATCH` 前插一条只看 UDP 443 的。节点协议跑在 TCP 上，QUIC 经节点只能装进 TCP 隧道，既丢了自身优势，又与外层 TCP 的重传叠加，MEXC 就曾因此卡顿；直连的 QUIC 不受这个问题影响，所以不拦。
 

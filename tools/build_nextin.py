@@ -87,7 +87,7 @@ TOKYO_PROVIDER = """  {name}:
     behavior: {behavior}
     format: text
     url: "{url}"
-    path: ./rules/{name}.list
+    path: ./rules/{path_name}
     interval: {interval}
     proxy: "{proxy}"
 """
@@ -96,22 +96,32 @@ TOKYO_PROVIDER = """  {name}:
 # 先用名字带「日本」的节点，日本不通才换美国。美国组不拿日本兜底，免得 AI 与美国账户类服务从日本出去触发风控。分组里的节点由脚本按配置里的节点名现填；没有美国节点时美国组只放 REJECT
 ORACLE_JS = ROOT / "configs" / "oracle.js"
 # 统一替换为防泄露的 DNS 配置：默认走经代理的境外 DoH，仅将国内域名与 Apple 推送直连解析，
-# 并把与 geosite:cn 重叠的金融/风控/甲骨文代理域名显式指回境外 DoH；关闭 dns.ipv6，移除 +.stun.*.*
+# 并把代理规则集、AI/GFW 分类及重叠域名显式指回境外 DoH；开启 direct-nameserver-follow-policy 保护私有域名，关闭 dns.ipv6，移除 +.stun.*.*
 ORACLE_DNS = {
     "enable": True,
     "ipv6": False,
     "enhanced-mode": "fake-ip",
     "respect-rules": True,
+    "direct-nameserver-follow-policy": True,
     "fake-ip-range": "198.18.0.1/16",
     "fake-ip-filter": ["*.lan", "*.local", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org", "+.push.apple.com"],
     "nameserver": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
     "nameserver-policy": {
+        "+.ess.apple.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "+.imessage.apple.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.interactivebrokers.hk": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.ibkr.com.cn": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.geetest.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.turingfraud.net": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.trip.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.oracle.com": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "rule-set:tokyo-us": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "rule-set:tokyo-proxy": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "geosite:openai": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "geosite:anthropic": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "geosite:google-gemini": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "geosite:category-ai-!cn": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+        "geosite:gfw": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
         "+.push.apple.com": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
         "geosite:private": ["system"],
         "geosite:cn": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
@@ -120,13 +130,17 @@ ORACLE_DNS = {
     "proxy-server-nameserver": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
     "default-nameserver": ["https://223.5.5.5/dns-query", "https://1.12.12.12/dns-query"],
 }
-# 10 月 28 日的 Clash Mi（iOS）日志里，x.com、claude.ai、iCloud 等域名连接进内核时目标地址落在 172.16.0.0/12，
-# 被模板私有 IP 段的这一条 no-resolve 直连规则抢先命中，直连再解析到被污染的地址而超时；
-# 另外 NAT64 前缀 64:ff9b::/96 与 64:ff9b:1::/48 在启用 NAT64 的网络下可能把境外 IPv4 合成地址带去直连，一并去掉
+# 去掉易误伤或可全球路由的特殊地址直连：172.16.0.0/12（iOS 曾抢先命中）、NAT64 前缀（64:ff9b），
+# 以及可全球路由的 AS112/AMT/6to4/IETF 协议保留大段（192.31.196.0/24、192.52.193.0/24、192.88.99.0/24、2001::/23、2620:4f:8000::/48）
 ORACLE_DROPS = {
     "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
+    "IP-CIDR,192.31.196.0/24,DIRECT,no-resolve",
+    "IP-CIDR,192.52.193.0/24,DIRECT,no-resolve",
+    "IP-CIDR,192.88.99.0/24,DIRECT,no-resolve",
     "IP-CIDR6,64:ff9b::/96,DIRECT,no-resolve",
     "IP-CIDR6,64:ff9b:1::/48,DIRECT,no-resolve",
+    "IP-CIDR6,2001::/23,DIRECT,no-resolve",
+    "IP-CIDR6,2620:4f:8000::/48,DIRECT,no-resolve",
 }
 # 两个甲骨文节点各有一个流量页面，节点上的 Xray 把 stats.<节点>.node 转给本机的页面服务，所以必须经对应的节点访问，
 # 不能跟着「🚀 节点选择」走。这两条排在所有规则之前；配置里没有同名节点时不加，免得内核因找不到节点拒绝加载
@@ -148,9 +162,13 @@ var FALLBACK = "{ORACLE_FALLBACK}";
 function main(config) {{
   var providers = {{}};
   for (var name in RULE_PROVIDERS) providers[name] = RULE_PROVIDERS[name];
+  config["mode"] = "rule";
   config["dns"] = DNS;
-  // 按节点名分出日本与美国；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
-  var names = (config["proxies"] || []).map(function (p) {{ return p.name; }}).filter(function (n) {{ return !INFO_NODES.test(n); }});
+  // 按节点名分出日本与美国，排除 type: direct 节点；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
+  var names = (config["proxies"] || [])
+    .filter(function (p) {{ return String((p && p.type) || "").toLowerCase() !== "direct"; }})
+    .map(function (p) {{ return p.name; }})
+    .filter(function (n) {{ return n && !INFO_NODES.test(n); }});
   var jp = names.filter(function (n) {{ return JP_NAME.test(n); }});
   var us = names.filter(function (n) {{ return US_NAME.test(n) && jp.indexOf(n) < 0; }});
   var rest = names.filter(function (n) {{ return jp.indexOf(n) < 0 && us.indexOf(n) < 0; }});
@@ -249,9 +267,11 @@ def tokyo(body):
             name = m.group(1)
             section = name.split(" · ", 1)[1] if name.startswith("个人规则 · ") else None
             if section and not any(personal.values()):
-                out.append("  # 个人规则 · 依次匹配拒绝、固化 Apple 推送直连、直连、美国、日本规则集，内容见 rules/tokyo/\n")
+                out.append("  # 个人规则 · 依次匹配拒绝、固化 Apple 推送直连与 iMessage 代理、直连、美国、日本规则集，内容见 rules/tokyo/\n")
                 out.append(f"  - {q('RULE-SET,tokyo-reject,REJECT')}\n")
                 out.append(f"  - {q('DOMAIN-SUFFIX,push.apple.com,DIRECT')}\n")
+                out.append(f"  - {q(f'DOMAIN-SUFFIX,ess.apple.com,{TOKYO_PROXY}')}\n")
+                out.append(f"  - {q(f'DOMAIN-SUFFIX,imessage.apple.com,{TOKYO_PROXY}')}\n")
                 out += [f"  - {q(f'RULE-SET,tokyo-{v},{k}')}\n" for k, v in TOKYO_SETS.items() if k != "REJECT"]
             if name.startswith("中国 IP"):
                 out.append("  # 中国 IP · 规则集 rules/tokyo/cn-ip.list\n")
@@ -297,6 +317,7 @@ def tokyo(body):
             name=f"tokyo-{f[:-5]}",
             behavior="ipcidr" if f == "cn-ip.list" else "classical",
             url=f"{RAW}rules/tokyo/{f}",
+            path_name="tokyo-direct-v2.list" if f == "direct.list" else f"tokyo-{f}",
             # 个人规则改得勤，每小时检查一次；国内 IP 段一天一次
             interval=86400 if f == "cn-ip.list" else 3600,
             proxy=TOKYO_PROXY,
@@ -307,11 +328,12 @@ def tokyo(body):
 
 
 def reject_proxied_quic(lines):
-    """在每条指向代理分组的规则前插一条拒绝 QUIC 的 AND 规则，见 QUIC 的说明。"""
+    """在每条指向代理分组的规则前插拒绝 QUIC 的 AND 规则，并在非 MATCH 代理规则后插同条件 UDP REJECT 防提前回落 DIRECT。"""
     out = []
     # TOKYO_TAIL 等是多行的整块，先拆成单行
     for line in "".join(lines).splitlines(keepends=True):
         m = re.fullmatch(r'  - "(.+)"\n?', line)
+        udp_guard = None
         if m:
             parts = m.group(1).split(",")
             i = 1 if parts[0] == "MATCH" else 2
@@ -321,20 +343,21 @@ def reject_proxied_quic(lines):
                     raise SystemExit(f"无法为这条规则插入 QUIC 拒绝：{m.group(1)}")
                 cond = QUIC if parts[0] == "MATCH" else f"{QUIC},({','.join(parts[:2])})"
                 out.append(f"  - {q(f'AND,({cond}),REJECT')}\n")
+                if parts[0] != "MATCH":
+                    udp_guard = f"  - {q(f'AND,((NETWORK,UDP),({parts[0]},{parts[1]})),REJECT')}\n"
         out.append(line)
+        if udp_guard:
+            out.append(udp_guard)
     return "".join(out)
 
 
-def write_oracle(text):
-    """输出 oracle.js：分组里的节点由覆写按配置里的节点名现填，私有 IP 段去掉 ORACLE_DROPS。"""
+def render_oracle(text):
+    """构建并校验 oracle.js 文本：分组里的节点由覆写按配置里的节点名现填，私有 IP 段去掉 ORACLE_DROPS。"""
     conf = yaml.safe_load(text)
     groups = conf["proxy-groups"]
     if [g["name"] for g in groups] != [TOKYO_PROXY, TOKYO_US, ORACLE_FALLBACK]:
         raise SystemExit("分组与预期不符，oracle.js 没有生成")
     providers = conf["rule-providers"]
-    missing_drops = [r for r in ORACLE_DROPS if r not in conf["rules"]]
-    if missing_drops:
-        raise SystemExit(f"找不到 {missing_drops}，oracle.js 没有生成")
     rules = [r for r in conf["rules"] if r not in ORACLE_DROPS]
     if not any(r.endswith("," + TOKYO_US) for r in rules):
         raise SystemExit("没有走美国组的规则，oracle.js 没有生成")
@@ -350,8 +373,7 @@ def write_oracle(text):
         + "var RULES = [\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rules) + "\n];\n\n"
         + ORACLE_MAIN
     )
-    ORACLE_JS.write_text(js, encoding="utf-8")
-    print(f"wrote {ORACLE_JS.relative_to(ROOT)}: {len(groups)} groups, {len(rules)} rules")
+    return js, len(groups), len(rules)
 
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else URL_FILE.read_text().strip()
@@ -418,11 +440,13 @@ def main():
         body = MATCH_RE.sub(lambda m: CN_DIRECT + m.group(0), body, count=1)
     print(f"merged {len(names)} groups, {sum(1 for l in rule_lines if l.startswith('  - '))} rules into the template")
     oracle_body, lists = tokyo(body)
+    js, n_groups, n_rules = render_oracle(oracle_body)
     TOKYO_RULES.mkdir(exist_ok=True)
     for name, lines in lists.items():
         (TOKYO_RULES / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         print(f"wrote {(TOKYO_RULES / name).relative_to(ROOT)}: {len(lines)} rules")
-    write_oracle(oracle_body)
+    ORACLE_JS.write_text(js, encoding="utf-8")
+    print(f"wrote {ORACLE_JS.relative_to(ROOT)}: {n_groups} groups, {n_rules} rules")
 
 if __name__ == "__main__":
     main()

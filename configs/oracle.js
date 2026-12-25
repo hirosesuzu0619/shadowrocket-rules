@@ -36,7 +36,7 @@ var RULE_PROVIDERS = {
     "behavior": "classical",
     "format": "text",
     "url": "https://raw.githubusercontent.com/hirosesuzu0619/shadowrocket-rules/HEAD/rules/tokyo/direct.list",
-    "path": "./rules/tokyo-direct.list",
+    "path": "./rules/tokyo-direct-v2.list",
     "interval": 3600,
     "proxy": "🚀 节点选择"
   },
@@ -78,9 +78,6 @@ var RULES = [
   "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
   "IP-CIDR,192.0.0.0/24,DIRECT,no-resolve",
   "IP-CIDR,192.0.2.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.31.196.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.52.193.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.88.99.0/24,DIRECT,no-resolve",
   "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
   "IP-CIDR,198.18.0.0/15,DIRECT,no-resolve",
   "IP-CIDR,198.51.100.0/24,DIRECT,no-resolve",
@@ -88,9 +85,7 @@ var RULES = [
   "IP-CIDR,224.0.0.0/3,DIRECT,no-resolve",
   "IP-CIDR6,::/127,DIRECT,no-resolve",
   "IP-CIDR6,100::/64,DIRECT,no-resolve",
-  "IP-CIDR6,2001::/23,DIRECT,no-resolve",
   "IP-CIDR6,2001:db8::/32,DIRECT,no-resolve",
-  "IP-CIDR6,2620:4f:8000::/48,DIRECT,no-resolve",
   "IP-CIDR6,3fff::/20,DIRECT,no-resolve",
   "IP-CIDR6,5f00::/16,DIRECT,no-resolve",
   "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
@@ -98,24 +93,37 @@ var RULES = [
   "IP-CIDR6,ff00::/8,DIRECT,no-resolve",
   "RULE-SET,tokyo-reject,REJECT",
   "DOMAIN-SUFFIX,push.apple.com,DIRECT",
+  "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,ess.apple.com)),REJECT",
+  "DOMAIN-SUFFIX,ess.apple.com,🚀 节点选择",
+  "AND,((NETWORK,UDP),(DOMAIN-SUFFIX,ess.apple.com)),REJECT",
+  "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,imessage.apple.com)),REJECT",
+  "DOMAIN-SUFFIX,imessage.apple.com,🚀 节点选择",
+  "AND,((NETWORK,UDP),(DOMAIN-SUFFIX,imessage.apple.com)),REJECT",
   "RULE-SET,tokyo-direct,DIRECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,tokyo-us)),REJECT",
   "RULE-SET,tokyo-us,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(RULE-SET,tokyo-us)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,tokyo-proxy)),REJECT",
   "RULE-SET,tokyo-proxy,🚀 节点选择",
+  "AND,((NETWORK,UDP),(RULE-SET,tokyo-proxy)),REJECT",
   "GEOSITE,category-ads-all,REJECT",
   "GEOSITE,tracker,REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,openai)),REJECT",
   "GEOSITE,openai,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,openai)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,anthropic)),REJECT",
   "GEOSITE,anthropic,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,anthropic)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,google-gemini)),REJECT",
   "GEOSITE,google-gemini,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,google-gemini)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,category-ai-!cn)),REJECT",
   "GEOSITE,category-ai-!cn,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,category-ai-!cn)),REJECT",
   "RULE-SET,tokyo-cn-ip,DIRECT,no-resolve",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,gfw)),REJECT",
   "GEOSITE,gfw,🚀 节点选择",
+  "AND,((NETWORK,UDP),(GEOSITE,gfw)),REJECT",
   "GEOSITE,cn,DIRECT",
   "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
   "MATCH,🚀 节点选择",
@@ -127,6 +135,7 @@ var DNS = {
   "ipv6": false,
   "enhanced-mode": "fake-ip",
   "respect-rules": true,
+  "direct-nameserver-follow-policy": true,
   "fake-ip-range": "198.18.0.1/16",
   "fake-ip-filter": [
     "*.lan",
@@ -142,6 +151,14 @@ var DNS = {
     "https://8.8.8.8/dns-query"
   ],
   "nameserver-policy": {
+    "+.ess.apple.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.imessage.apple.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
     "+.interactivebrokers.hk": [
       "https://1.1.1.1/dns-query",
       "https://8.8.8.8/dns-query"
@@ -163,6 +180,34 @@ var DNS = {
       "https://8.8.8.8/dns-query"
     ],
     "+.oracle.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "rule-set:tokyo-us": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "rule-set:tokyo-proxy": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:openai": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:anthropic": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:google-gemini": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:category-ai-!cn": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:gfw": [
       "https://1.1.1.1/dns-query",
       "https://8.8.8.8/dns-query"
     ],
@@ -207,9 +252,13 @@ var FALLBACK = "🛡️ 故障转移";
 function main(config) {
   var providers = {};
   for (var name in RULE_PROVIDERS) providers[name] = RULE_PROVIDERS[name];
+  config["mode"] = "rule";
   config["dns"] = DNS;
-  // 按节点名分出日本与美国；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
-  var names = (config["proxies"] || []).map(function (p) { return p.name; }).filter(function (n) { return !INFO_NODES.test(n); });
+  // 按节点名分出日本与美国，排除 type: direct 节点；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
+  var names = (config["proxies"] || [])
+    .filter(function (p) { return String((p && p.type) || "").toLowerCase() !== "direct"; })
+    .map(function (p) { return p.name; })
+    .filter(function (n) { return n && !INFO_NODES.test(n); });
   var jp = names.filter(function (n) { return JP_NAME.test(n); });
   var us = names.filter(function (n) { return US_NAME.test(n) && jp.indexOf(n) < 0; });
   var rest = names.filter(function (n) { return jp.indexOf(n) < 0 && us.indexOf(n) < 0; });

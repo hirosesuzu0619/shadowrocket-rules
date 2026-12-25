@@ -134,7 +134,10 @@ var DNS = {
     "+.msftncsi.com",
     "time.*.com",
     "+.ntp.org",
-    "+.stun.*.*"
+    "+.stun.*.*",
+    "+.push.apple.com",
+    "+.ess.apple.com",
+    "+.imessage.apple.com"
   ],
   "default-nameserver": [
     "223.5.5.5",

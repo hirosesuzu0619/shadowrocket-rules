@@ -1,6 +1,6 @@
 // 本文件由 tools/build_nextin.py 生成，不要手工编辑。
-// 甲骨文节点配置用的覆写：美国规则只走名字带「美国」的节点，不通就断连，不换日本也不直连；其余先走日本、不通再换美国。
-// 订阅里的节点原样保留，分组里的节点按节点名现填；订阅没有开启 DNS 时补上下面的 DNS，其余设置不动。规则集由内核按链接定时下载。
+// 甲骨文节点配置用的覆写：美国规则只走名字带「美国」的节点，不通就断连，不换日本也不直连；其余先走日本、不通再换美国，空节点一律 REJECT。
+// 订阅里的节点原样保留，分组、规则集、规则与 DNS 统一替换为防泄露配置。规则集由内核按链接定时下载。
 var PROXY_GROUPS = [
   {
     "name": "🚀 节点选择",
@@ -36,7 +36,7 @@ var RULE_PROVIDERS = {
     "behavior": "classical",
     "format": "text",
     "url": "https://raw.githubusercontent.com/hirosesuzu0619/shadowrocket-rules/HEAD/rules/tokyo/direct.list",
-    "path": "./rules/tokyo-direct.list",
+    "path": "./rules/tokyo-direct-v2.list",
     "interval": 3600,
     "proxy": "🚀 节点选择"
   },
@@ -78,54 +78,64 @@ var RULES = [
   "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve",
   "IP-CIDR,192.0.0.0/24,DIRECT,no-resolve",
   "IP-CIDR,192.0.2.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.31.196.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.52.193.0/24,DIRECT,no-resolve",
-  "IP-CIDR,192.88.99.0/24,DIRECT,no-resolve",
   "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
   "IP-CIDR,198.18.0.0/15,DIRECT,no-resolve",
   "IP-CIDR,198.51.100.0/24,DIRECT,no-resolve",
   "IP-CIDR,203.0.113.0/24,DIRECT,no-resolve",
   "IP-CIDR,224.0.0.0/3,DIRECT,no-resolve",
   "IP-CIDR6,::/127,DIRECT,no-resolve",
-  "IP-CIDR6,64:ff9b::/96,DIRECT,no-resolve",
-  "IP-CIDR6,64:ff9b:1::/48,DIRECT,no-resolve",
   "IP-CIDR6,100::/64,DIRECT,no-resolve",
-  "IP-CIDR6,2001::/23,DIRECT,no-resolve",
   "IP-CIDR6,2001:db8::/32,DIRECT,no-resolve",
-  "IP-CIDR6,2620:4f:8000::/48,DIRECT,no-resolve",
   "IP-CIDR6,3fff::/20,DIRECT,no-resolve",
   "IP-CIDR6,5f00::/16,DIRECT,no-resolve",
   "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
   "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
   "IP-CIDR6,ff00::/8,DIRECT,no-resolve",
   "RULE-SET,tokyo-reject,REJECT",
+  "DOMAIN-SUFFIX,push.apple.com,DIRECT",
+  "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,ess.apple.com)),REJECT",
+  "DOMAIN-SUFFIX,ess.apple.com,🚀 节点选择",
+  "AND,((NETWORK,UDP),(DOMAIN-SUFFIX,ess.apple.com)),REJECT",
+  "AND,((NETWORK,UDP),(DST-PORT,443),(DOMAIN-SUFFIX,imessage.apple.com)),REJECT",
+  "DOMAIN-SUFFIX,imessage.apple.com,🚀 节点选择",
+  "AND,((NETWORK,UDP),(DOMAIN-SUFFIX,imessage.apple.com)),REJECT",
   "RULE-SET,tokyo-direct,DIRECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,tokyo-us)),REJECT",
   "RULE-SET,tokyo-us,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(RULE-SET,tokyo-us)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,tokyo-proxy)),REJECT",
   "RULE-SET,tokyo-proxy,🚀 节点选择",
+  "AND,((NETWORK,UDP),(RULE-SET,tokyo-proxy)),REJECT",
   "GEOSITE,category-ads-all,REJECT",
   "GEOSITE,tracker,REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,openai)),REJECT",
   "GEOSITE,openai,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,openai)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,anthropic)),REJECT",
   "GEOSITE,anthropic,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,anthropic)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,google-gemini)),REJECT",
   "GEOSITE,google-gemini,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,google-gemini)),REJECT",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,category-ai-!cn)),REJECT",
   "GEOSITE,category-ai-!cn,🇺🇸 美国",
+  "AND,((NETWORK,UDP),(GEOSITE,category-ai-!cn)),REJECT",
   "RULE-SET,tokyo-cn-ip,DIRECT,no-resolve",
   "AND,((NETWORK,UDP),(DST-PORT,443),(GEOSITE,gfw)),REJECT",
   "GEOSITE,gfw,🚀 节点选择",
+  "AND,((NETWORK,UDP),(GEOSITE,gfw)),REJECT",
   "GEOSITE,cn,DIRECT",
-  "RULE-SET,tokyo-cn-ip,DIRECT",
   "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
-  "MATCH,🚀 节点选择"
+  "MATCH,🚀 节点选择",
+  "MATCH,REJECT"
 ];
 
 var DNS = {
   "enable": true,
+  "ipv6": false,
   "enhanced-mode": "fake-ip",
+  "respect-rules": true,
+  "direct-nameserver-follow-policy": true,
   "fake-ip-range": "198.18.0.1/16",
   "fake-ip-filter": [
     "*.lan",
@@ -134,18 +144,96 @@ var DNS = {
     "+.msftncsi.com",
     "time.*.com",
     "+.ntp.org",
-    "+.stun.*.*",
-    "+.push.apple.com",
-    "+.ess.apple.com",
-    "+.imessage.apple.com"
-  ],
-  "default-nameserver": [
-    "223.5.5.5",
-    "119.29.29.29"
+    "+.push.apple.com"
   ],
   "nameserver": [
-    "https://dns.alidns.com/dns-query",
-    "https://doh.pub/dns-query"
+    "https://1.1.1.1/dns-query",
+    "https://8.8.8.8/dns-query"
+  ],
+  "nameserver-policy": {
+    "+.ess.apple.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.imessage.apple.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.interactivebrokers.hk": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.ibkr.com.cn": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.geetest.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.turingfraud.net": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.trip.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.oracle.com": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "rule-set:tokyo-us": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "rule-set:tokyo-proxy": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:openai": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:anthropic": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:google-gemini": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:category-ai-!cn": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "geosite:gfw": [
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
+    ],
+    "+.push.apple.com": [
+      "https://223.5.5.5/dns-query",
+      "https://1.12.12.12/dns-query"
+    ],
+    "geosite:private": [
+      "system"
+    ],
+    "geosite:cn": [
+      "https://223.5.5.5/dns-query",
+      "https://1.12.12.12/dns-query"
+    ]
+  },
+  "direct-nameserver": [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query"
+  ],
+  "proxy-server-nameserver": [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query"
+  ],
+  "default-nameserver": [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query"
   ]
 };
 
@@ -162,20 +250,15 @@ var TOKYO_US = "🇺🇸 美国";
 var FALLBACK = "🛡️ 故障转移";
 
 function main(config) {
-  // 订阅自带的 DNS 设置可能用 rule-set:名称 引用订阅里的规则集（如 nameserver-policy、fake-ip-filter 里的 cn-domain），
-  // 整体换掉规则集时内核会报 not found rule-set 而拒绝加载，所以把 DNS 引用到的那几个保留下来
-  var old = config["rule-providers"] || {};
   var providers = {};
-  var refs = JSON.stringify(config["dns"] || {}).match(/rule-set:[^"]+/g) || [];
-  refs.forEach(function (ref) {
-    ref.slice(9).split(",").forEach(function (name) {
-      if (old[name]) providers[name] = old[name];
-    });
-  });
   for (var name in RULE_PROVIDERS) providers[name] = RULE_PROVIDERS[name];
-  if (!config["dns"] || !config["dns"]["enable"]) config["dns"] = DNS;
-  // 按节点名分出日本与美国；故障转移的顺序是日本、美国、其余节点
-  var names = (config["proxies"] || []).map(function (p) { return p.name; }).filter(function (n) { return !INFO_NODES.test(n); });
+  config["mode"] = "rule";
+  config["dns"] = DNS;
+  // 按节点名分出日本与美国，排除 type: direct 节点；故障转移的顺序是日本、美国、其余节点；无可用节点时一律 REJECT，绝不退回 DIRECT
+  var names = (config["proxies"] || [])
+    .filter(function (p) { return String((p && p.type) || "").toLowerCase() !== "direct"; })
+    .map(function (p) { return p.name; })
+    .filter(function (n) { return n && !INFO_NODES.test(n); });
   var jp = names.filter(function (n) { return JP_NAME.test(n); });
   var us = names.filter(function (n) { return US_NAME.test(n) && jp.indexOf(n) < 0; });
   var rest = names.filter(function (n) { return jp.indexOf(n) < 0 && us.indexOf(n) < 0; });
@@ -183,8 +266,8 @@ function main(config) {
   var groups = JSON.parse(JSON.stringify(PROXY_GROUPS));
   var rules = RULES;
   groups.forEach(function (g) {
-    if (g.name === TOKYO_PROXY) g.proxies = [FALLBACK].concat(all, ["DIRECT"]);
-    if (g.name === FALLBACK) g.proxies = all.length ? all : ["DIRECT"];
+    if (g.name === TOKYO_PROXY) g.proxies = all.length ? [FALLBACK].concat(all) : ["REJECT"];
+    if (g.name === FALLBACK) g.proxies = all.length ? all : ["REJECT"];
     // 美国组只放美国节点：美国不通时这些连接直接失败，不换日本也不直连；配置里没有美国节点时只放 REJECT
     if (g.name === TOKYO_US) g.proxies = us.length ? us : ["REJECT"];
   });
